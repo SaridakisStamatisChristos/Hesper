@@ -83,8 +83,8 @@ long as you trust one of the two checkers to check it. You never have to trust
 
 ## How it was attacked
 
-`tests/test_hesper.py` offers `hesper.py` 32 false or malformed proofs, each of
-which must be refused for the right reason. It then breaks the kernel in 25 ways,
+`tests/test_hesper.py` offers `hesper.py` 36 false or malformed proofs, each of
+which must be refused for the right reason. It then breaks the kernel in 26 ways,
 and each break must be noticed.
 
 `tests/test_loop.py` goes after the machine:
@@ -98,6 +98,18 @@ and each break must be noticed.
   certificate shows the lie that would have been accepted.
 
 These are tests. They show the parts are doing work, not that no mistake is left.
+
+One attack worked, though not on the logic. A comment could hold an invisible character that
+an editor may draw as a new line, so a reader could see one statement while Hesper checked
+another. Invisible characters are now refused.
+
+**If you want to break it:** write a file with `theorem broken : forall (P : Prop), P := ...`
+that makes an unchanged `hesper.py` print YES.
+
+**The test that would settle it** is a proof, in a stronger system such as Lean, that no
+derivation by `rules.txt` ever reaches a false statement. Together with `sound`, it would say
+that no certificate of any length can make the 74 instructions accept a falsehood. It cannot
+be done inside Hesper. Nobody has done it.
 
 ## Reading order
 

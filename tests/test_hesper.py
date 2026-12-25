@@ -55,6 +55,10 @@ LIES = [
     ("asking for an axiom", "axiom x : False", "expected def or theorem"),
     ("an unfinished proof", "theorem x : True :=", "expected a term"),
     ("a stray token", "theorem x : True := fun P p => p )", "expected def or theorem"),
+    ("a comment that looks like a new line", "theorem x : --\u2028 False := y\u2028--\n True := fun P p => p", "invisible character"),
+    ("text that reads backwards", "theorem x : -- \u202e eslaF\n True := fun P p => p", "invisible character"),
+    ("a paradox that needs Type : Type", "def x : Type := forall (X : Type), (((X -> Prop) -> Prop) -> X) -> (X -> Prop) -> Prop", "does not have the type"),
+    ("a number read out of a proof", "def x : forall (A B : Prop), Or A B -> Nat := fun A B h => h Nat (fun _ => zero) (fun _ => one)", "does not have the type"),
     ("a look-alike letter", "theorem x : F\u0430lse := x", "unreadable character"),
 ]
 
@@ -84,6 +88,7 @@ SABOTAGE = [
     ("a binder cannot reuse a name", 'if x in scope and x != "_":', "if False:"),
     ("_ cannot be referred to", 'if x not in scope or x == "_":', "if x not in scope:"),
     ("definitions unfold", 'evaluate(t, scope) if kind == "def" else Atom(x)', "Atom(x)"),
+    ("invisible characters are refused", 'if not c.isprintable() and c not in "\\n\\t":', "if False:"),
     ("the proof is checked at all", "            check(t, want, scope)\n", ""),
 ]
 

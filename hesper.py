@@ -187,6 +187,9 @@ MARKS = {":=", "=>", "->", "(", ")", ":", ",", ""}
 WORDS = {"def", "theorem", "fun", "forall"}
 
 def tokenize(source):
+    for c in source:            # what you see must be what is checked, comments included
+        if not c.isprintable() and c not in "\n\t":
+            raise Reject(f"invisible character {c!r}")
     out, at = [], 0
     while at < len(source):
         m = TOKEN.match(source, at)
@@ -344,6 +347,9 @@ def main():
                 scope = check_source(f.read(), scope, report)
     except Reject as e:
         print(f"NO. {e}")
+        return 1
+    if not count:
+        print("NOTHING CLAIMED. There is no theorem here.")
         return 1
     print(f"YES. {count} theorems, 0 axioms.")
     return 0
