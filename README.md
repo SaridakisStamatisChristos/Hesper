@@ -79,7 +79,8 @@ long as you trust one of the two checkers to check it. You never have to trust
   not proved. It has limits the ideal machine lacks, and refuses on reaching them.
 - **That `rules.txt` and `hesper.py` are the same logic.** They were written to
   be, and they accept the same proofs. No proof connects them.
-- **That anyone else has checked it.** Nobody but its author has reviewed this yet.
+- **That anyone else has checked it.** No person but its author has reviewed this yet. Coq has
+  checked the proofs; see below.
 
 ## How it was attacked
 
@@ -106,10 +107,28 @@ another. Invisible characters are now refused.
 **If you want to break it:** write a file with `theorem broken : forall (P : Prop), P := ...`
 that makes an unchanged `hesper.py` print YES.
 
-**The test that would settle it** is a proof, in a stronger system such as Lean, that no
-derivation by `rules.txt` ever reaches a false statement. Together with `sound`, it would say
-that no certificate of any length can make the 74 instructions accept a falsehood. It cannot
-be done inside Hesper. Nobody has done it.
+## What an outside judge says
+
+Coq (now Rocq) is a proof checker built by other people. `sh coq/test.sh` puts two questions
+to it. You need `coqc`; I used 8.18.
+
+**Are Hesper's proofs real?** `coq/translate.py` rewrites every definition, statement and
+proof as Coq, unchanged. Coq accepts all 67 theorems, `euclid` and `sound` included, with no
+axioms. The translation reads the files with Hesper's own parser.
+
+**Are Hesper's rules safe?** This is the question that matters most, and the answer so far is:
+partly. The test that would settle it is a proof that no derivation by `rules.txt` ever reaches
+a false statement. Together with `sound`, it would say that no certificate of any length can
+make the 74 instructions accept a falsehood. It cannot be done inside Hesper.
+
+- *Done:* the rules about **computing** are safe. `coq/Rules.v` is written from `rules.txt`,
+  and `coq/Computing.v` proves, about all 42 rules as they stand, that they never make two
+  different numbers the same, nor two different levels such as Prop and Type. Underneath is
+  `coq/Terms.v`, a proof that computing in any order leads to the same answers. If one of
+  five rules is spoiled, the proof stops going through.
+- *Not done:* the rules about **proving**. Nothing here shows that `forall (P : Prop), P` has
+  no proof. The hard part is that a statement in Prop may speak about all of Prop, itself
+  included, so its meaning cannot simply be built from smaller parts.
 
 ## Reading order
 

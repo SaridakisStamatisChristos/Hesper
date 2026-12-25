@@ -26,7 +26,11 @@ build/machine: machine.c build/program.txt
 build/certificate.bin: build/program.txt $(PROOFS) rules.txt table.py scribe.py hesper.py
 	$(PYTHON) scribe.py $(PROOFS)
 
+# A second opinion, if you have Coq. About two minutes.
+coq:
+	sh coq/test.sh
+
 clean:
 	rm -rf build
 
-.PHONY: all check loop test clean
+.PHONY: all check loop test coq clean

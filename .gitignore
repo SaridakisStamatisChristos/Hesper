@@ -1,2 +1,8 @@
 __pycache__/
 build/
+*.vo
+*.vok
+*.vos
+*.glob
+*.aux
+.lia.cache
