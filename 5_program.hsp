@@ -1,0 +1,94 @@
+-- Written by assemble.py from checker.asm. Do not edit.
+
+def at_start : Nat := d0
+def at_main : Nat := d1
+def at_cell : Nat := d9
+def at_store : Nat := d18
+def at_slot : Nat := d22
+def at_rule : Nat := d29
+def at_row : Nat := d32
+def at_sort : Nat := d35
+def at_leaf : Nat := d47
+def at_stop : Nat := d49
+def at_leaf2 : Nat := d50
+def at_pair : Nat := d55
+def at_proven : Nat := d66
+def at_prove : Nat := d70
+def at_claim : Nat := d73
+
+def program : Code :=
+  line (ins d4 d1 d0 d0) (  -- 0  INC N
+  line (ins d2 d3 d1 d0) (  -- 1  LOAD C CERT P
+  line (ins d4 d0 d0 d0) (  -- 2  INC P
+  line (ins d6 d3 d9 d0) (  -- 3  JZ C cell
+  line (ins d5 d3 d0 d0) (  -- 4  DEC C
+  line (ins d6 d3 d22 d0) (  -- 5  JZ C slot
+  line (ins d5 d3 d0 d0) (  -- 6  DEC C
+  line (ins d6 d3 d29 d0) (  -- 7  JZ C rule
+  line (ins d0 d0 d0 d0) (  -- 8  STOP
+  line (ins d2 d4 d1 d0) (  -- 9  LOAD A CERT P
+  line (ins d4 d0 d0 d0) (  -- 10  INC P
+  line (ins d2 d5 d1 d0) (  -- 11  LOAD B CERT P
+  line (ins d4 d0 d0 d0) (  -- 12  INC P
+  line (ins d6 d4 d18 d0) (  -- 13  JZ A store
+  line (ins d5 d4 d0 d0) (  -- 14  DEC A
+  line (ins d8 d4 d1 d49) (  -- 15  LT A N stop
+  line (ins d8 d5 d1 d49) (  -- 16  LT B N stop
+  line (ins d4 d4 d0 d0) (  -- 17  INC A
+  line (ins d3 d7 d1 d4) (  -- 18  STORE FST N A
+  line (ins d3 d8 d1 d5) (  -- 19  STORE SND N B
+  line (ins d4 d1 d0 d0) (  -- 20  INC N
+  line (ins d7 d1 d0 d0) (  -- 21  JMP main
+  line (ins d2 d4 d1 d0) (  -- 22  LOAD A CERT P
+  line (ins d4 d0 d0 d0) (  -- 23  INC P
+  line (ins d2 d5 d1 d0) (  -- 24  LOAD B CERT P
+  line (ins d4 d0 d0 d0) (  -- 25  INC P
+  line (ins d8 d5 d1 d49) (  -- 26  LT B N stop
+  line (ins d3 d9 d4 d5) (  -- 27  STORE SLOT A B
+  line (ins d7 d1 d0 d0) (  -- 28  JMP main
+  line (ins d2 d4 d1 d0) (  -- 29  LOAD A CERT P
+  line (ins d4 d0 d0 d0) (  -- 30  INC P
+  line (ins d2 d2 d2 d4) (  -- 31  LOAD Q START A
+  line (ins d2 d3 d3 d2) (  -- 32  LOAD C OP Q
+  line (ins d2 d4 d4 d2) (  -- 33  LOAD A K Q
+  line (ins d2 d4 d9 d4) (  -- 34  LOAD A SLOT A
+  line (ins d6 d3 d49 d0) (  -- 35  JZ C stop
+  line (ins d5 d3 d0 d0) (  -- 36  DEC C
+  line (ins d6 d3 d47 d0) (  -- 37  JZ C leaf
+  line (ins d5 d3 d0 d0) (  -- 38  DEC C
+  line (ins d6 d3 d55 d0) (  -- 39  JZ C pair
+  line (ins d5 d3 d0 d0) (  -- 40  DEC C
+  line (ins d6 d3 d66 d0) (  -- 41  JZ C proven
+  line (ins d5 d3 d0 d0) (  -- 42  DEC C
+  line (ins d6 d3 d70 d0) (  -- 43  JZ C prove
+  line (ins d5 d3 d0 d0) (  -- 44  DEC C
+  line (ins d6 d3 d73 d0) (  -- 45  JZ C claim
+  line (ins d0 d0 d0 d0) (  -- 46  STOP
+  line (ins d2 d5 d7 d4) (  -- 47  LOAD B FST A
+  line (ins d6 d5 d50 d0) (  -- 48  JZ B leaf2
+  line (ins d0 d0 d0 d0) (  -- 49  STOP
+  line (ins d2 d5 d8 d4) (  -- 50  LOAD B SND A
+  line (ins d2 d3 d5 d2) (  -- 51  LOAD C KA Q
+  line (ins d9 d5 d3 d49) (  -- 52  EQ B C stop
+  line (ins d4 d2 d0 d0) (  -- 53  INC Q
+  line (ins d7 d32 d0 d0) (  -- 54  JMP row
+  line (ins d2 d5 d7 d4) (  -- 55  LOAD B FST A
+  line (ins d2 d3 d5 d2) (  -- 56  LOAD C KA Q
+  line (ins d2 d3 d9 d3) (  -- 57  LOAD C SLOT C
+  line (ins d4 d3 d0 d0) (  -- 58  INC C
+  line (ins d9 d5 d3 d49) (  -- 59  EQ B C stop
+  line (ins d2 d5 d8 d4) (  -- 60  LOAD B SND A
+  line (ins d2 d3 d6 d2) (  -- 61  LOAD C KB Q
+  line (ins d2 d3 d9 d3) (  -- 62  LOAD C SLOT C
+  line (ins d9 d5 d3 d49) (  -- 63  EQ B C stop
+  line (ins d4 d2 d0 d0) (  -- 64  INC Q
+  line (ins d7 d32 d0 d0) (  -- 65  JMP row
+  line (ins d2 d5 d10 d4) (  -- 66  LOAD B PROVEN A
+  line (ins d6 d5 d49 d0) (  -- 67  JZ B stop
+  line (ins d4 d2 d0 d0) (  -- 68  INC Q
+  line (ins d7 d32 d0 d0) (  -- 69  JMP row
+  line (ins d4 d3 d0 d0) (  -- 70  INC C
+  line (ins d3 d10 d4 d3) (  -- 71  STORE PROVEN A C
+  line (ins d7 d1 d0 d0) (  -- 72  JMP main
+  line (ins d1 d0 d0 d0) (  -- 73  ACCEPT
+  (fun _ _ => zero)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

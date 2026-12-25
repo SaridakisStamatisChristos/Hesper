@@ -1,77 +1,118 @@
 # Hesper
 
-A proof checker you can read in one evening.
-
-Give it a claim and a proof. It says YES or NO. It does not search, guess, or
-help. It is one file, `hesper.py`, about 360 lines including comments, and it
-uses nothing outside the Python standard library (3.10 or later).
+A proof checker you can read in one evening, and a second one, in machine
+code, that checks the proof of its own correctness.
 
 ```
-python3 hesper.py 1_logic.hsp 2_arithmetic.hsp 3_euclid.hsp
+make            # both checkers, on every proof. Under a minute.
+make test       # the attacks. A few minutes.
 ```
 
-The last lines you should see:
+You need Python 3.10 or later, a C compiler, and make. Nothing else is used.
+The certificate it builds takes about 170 MB in `build/`.
+
+## What is here
+
+**A small checker.** `hesper.py` takes claims and proofs and answers YES or NO.
+It is about 360 lines, comments included. It has no way to declare an axiom, so
+everything it accepts is built from functions, zero, successor and induction.
+
+**Euclid.** The first real thing it checked: no number is as large as every
+prime (`3_euclid.hsp`).
+
+**A machine.** `4_machine.hsp` defines, inside Hesper, a machine with ten
+instructions, and says what it means for a program to accept.
+
+**A checker for that machine.** `checker.asm`, 74 instructions. It knows no
+logic. It reads a table of rules and a certificate, and follows them step by
+step.
+
+**A proof that those 74 instructions are right.** The last theorem of
+`6_sound.hsp`, called `sound`, says roughly this:
+
+> Take any table of rules, any meaning of "derivable" that respects those
+> rules, and any certificate at all. If the machine accepts, the claim holds.
+
+`7_alive.hsp` adds that the machine does sometimes accept, by running it.
+
+**The loop.** `rules.txt` is Hesper's own logic, written as 42 rules for that
+machine. `scribe.py` turns the proofs into a certificate. `machine.c` runs the
+74 instructions on it. The machine then accepts, among 67 theorems, `sound`: the
+statement about the very instructions it is running.
 
 ```
-  proved  euclid : forall (n : Nat), Not (forall (p : Nat), Prime p -> Le p n)
-YES. 39 theorems, 0 axioms.
+ACCEPTED after 416719932 steps
 ```
-
-That is Euclid's theorem that the primes never run out, in the form "no number
-is as large as every prime". It is built from zero, successor, induction and
-functions. The language has no way to declare an axiom, so the zero is not a
-matter of discipline.
-
-## Why it exists
-
-Machines, including the one that wrote this, now produce arguments faster than
-people can read them, and sound equally sure when they are wrong. A small
-checker changes what you have to read. The proof can be a thousand lines from
-a source you distrust. You read the checker once, and then only the claim.
 
 ## What you have to trust
 
-- **`hesper.py`.** Terms, values, sameness and the rules fill the first half.
-  The rest is the parser, the file loop and the printing.
-- **The definitions a claim uses.** Hesper checks that `euclid` follows from
-  the definition of `Prime`. Only you can check that `Prime` means prime.
-- **The logic.** Dependent functions, an impredicative `Prop`, a ladder of
-  universes, and natural numbers with recursion. These are standard rules, a
-  small part of what Lean and Rocq use, and believed consistent. By Gödel's
-  second theorem, if the logic is consistent, it cannot prove that itself.
-- **Python, and the machine under it.** See below.
+If you go by `hesper.py`: that file, Python, and the definitions a claim uses.
+Hesper checks that `euclid` follows from the definition of `Prime`. Only you can
+check that `Prime` means prime.
 
-## How it is tested
+If you go by the machine:
 
-```
-python3 tests/test_hesper.py
-```
+| File | Why it matters |
+| --- | --- |
+| `rules.txt` | It is the logic. 42 rules. |
+| `machine.c` | It must do what `4_machine.hsp` says. 110 lines. |
+| `table.py` | It turns the rules and the claims into numbers. |
+| the parser in `hesper.py` | It reads the claims. |
 
-The test offers 32 false or malformed proofs and requires each to be refused
-for the right reason. Then it breaks the kernel in 25 ways, one rule at a time,
-and requires every break to be noticed. This is evidence, not proof: it shows
-that these rules are doing work, not that no mistake remains. The length
-comparison in `same` has no sabotage of its own. I believe it is redundant for
-well-typed terms and left it in as a guard.
+You do not have to trust `checker.asm`, because that is what `sound` is about, as
+long as you trust one of the two checkers to check it. You never have to trust
+`scribe.py`, or whoever wrote the proofs.
 
-## What it is not
+## What this does not show
 
-It is not a tool for doing mathematics comfortably. Nothing is inferred, so
-proofs spell out every step. Nat is the only built-in data type. Nobody but
-its author has reviewed it yet.
+- **That the logic is consistent.** `sound` says the machine follows its rules,
+  not that the rules are good. By Gödel's second theorem, if the logic is
+  consistent, it cannot prove that itself. The rules are standard ones, a small
+  part of what Lean and Rocq use: dependent functions, an impredicative `Prop`,
+  a ladder of universes, and natural numbers with recursion.
+- **That a checker approving itself is evidence on its own.** A broken checker
+  could approve a broken proof of itself. The loop is worth something because
+  `hesper.py`, which works differently, accepts the same proof, and because the
+  parts above are short enough to read. The two do share a parser and an author.
+- **Anything about the processor.** The "machine code" is for the small machine
+  defined here, and a C program plays that machine. `machine.c` itself is tested,
+  not proved. It has limits the ideal machine lacks, and refuses on reaching them.
+- **That `rules.txt` and `hesper.py` are the same logic.** They were written to
+  be, and they accept the same proofs. No proof connects them.
+- **That anyone else has checked it.** Nobody but its author has reviewed this yet.
 
-## Where it is going
+## How it was attacked
 
-The goal is a checker that verifies the machine code it runs as.
-[Metamath Zero](https://github.com/digama0/mm0) is the serious prior work on
-that idea. For Hesper the road is:
+`tests/test_hesper.py` offers `hesper.py` 32 false or malformed proofs, each of
+which must be refused for the right reason. It then breaks the kernel in 25 ways,
+and each break must be noticed.
 
-1. **The kernel, and one real theorem.** This is done.
-2. A tiny machine, defined inside Hesper, and a first program proved correct on it.
-3. The checker, written for that machine.
-4. A proof, accepted by Hesper, that this program follows Hesper's rules.
+`tests/test_loop.py` goes after the machine:
 
-Step 4 may prove too large. If so, that will be written here.
+- The program in the theorem and the program in the C machine are compared.
+- The C machine is compared with a separate Python version on 1500 random programs.
+- A good certificate is offered with a false claim, and random certificates with
+  an unreachable one. All must be refused.
+- Each of the nine checks in the machine code is switched off in turn. Each time,
+  the soundness proof must stop going through. For one of them, a forged
+  certificate shows the lie that would have been accepted.
+
+These are tests. They show the parts are doing work, not that no mistake is left.
+
+## Reading order
+
+1. `hesper.py`, down to "The grammar". That half decides what counts as true.
+2. `1_logic.hsp`, then the last theorem of `3_euclid.hsp`.
+3. The top of `4_machine.hsp`, then `checker.asm`.
+4. In `6_sound.hsp`: `Row`, `Rule`, `Respects`, `boot`, and `sound` at the end.
+   You can skip everything between. That is what the checkers are for.
+5. `rules.txt`.
+
+## Before this
+
+[Metamath Zero](https://github.com/digama0/mm0) is the serious work on a checker
+that verifies its own machine code, down to real x86. Hesper is much smaller and
+aims at a different thing: that one person can hold all of it in their head.
 
 ## The name
 

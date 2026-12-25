@@ -1,0 +1,18 @@
+-- `sound` would be worthless if the machine never accepted anything. Here it
+-- accepts, and Hesper itself runs it, all 114 steps, to see that it does.
+--
+-- The table has two rules. Rule 0: the leaf 7 is derivable. Rule 1: if the leaf
+-- 7 is derivable, the claim holds. The certificate makes the leaf 7, puts it in
+-- slot 0, and applies the two rules.
+
+def list : Nat -> (Nat -> Nat) -> Nat -> Nat := case Nat
+def nothing : Nat -> Nat := fun _ => zero
+
+def toy_start : Nat -> Nat := list d0 (list d2 nothing)
+def toy_op : Nat -> Nat := list d1 (list d4 (list d1 (list d3 (list d5 nothing))))
+def toy_ka : Nat -> Nat := list d7 (list d0 (list d7 nothing))
+def toy_cert : Nat -> Nat :=
+  list d0 (list d0 (list d7 (list d1 (list d0 (list d1 (list d2 (list d0 (list d2 (list d1 nothing)))))))))
+
+theorem alive : Accepts program (add d60 d55) zero (boot toy_start toy_op nothing toy_ka nothing toy_cert) :=
+  fun P p => p

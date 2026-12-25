@@ -1,0 +1,215 @@
+-- A small machine, and what it means to run it.
+--
+-- Memory is a set of banks, each an endless row of numbers, all zero at first.
+-- Bank 0 is the registers. An instruction is four numbers: what to do, a, b, c.
+--
+--   0 STOP                 refuse
+--   1 ACCEPT               accept
+--   2 LOAD  a b c          register a := bank b at (register c)
+--   3 STORE a b c          bank a at (register b) := register c
+--   4 INC   a              add one
+--   5 DEC   a              take one away, but not below zero
+--   6 JZ    a b            go to b if register a is zero
+--   7 JMP   a              go to a
+--   8 LT    a b c          go on if register a < register b, else go to c
+--   9 EQ    a b c          go on if register a = register b, else go to c
+
+def d0 : Nat := zero
+def d1 : Nat := succ d0
+def d2 : Nat := succ d1
+def d3 : Nat := succ d2
+def d4 : Nat := succ d3
+def d5 : Nat := succ d4
+def d6 : Nat := succ d5
+def d7 : Nat := succ d6
+def d8 : Nat := succ d7
+def d9 : Nat := succ d8
+def d10 : Nat := succ d9
+def d11 : Nat := succ d10
+def d12 : Nat := succ d11
+def d13 : Nat := succ d12
+def d14 : Nat := succ d13
+def d15 : Nat := succ d14
+def d16 : Nat := succ d15
+def d17 : Nat := succ d16
+def d18 : Nat := succ d17
+def d19 : Nat := succ d18
+def d20 : Nat := succ d19
+def d21 : Nat := succ d20
+def d22 : Nat := succ d21
+def d23 : Nat := succ d22
+def d24 : Nat := succ d23
+def d25 : Nat := succ d24
+def d26 : Nat := succ d25
+def d27 : Nat := succ d26
+def d28 : Nat := succ d27
+def d29 : Nat := succ d28
+def d30 : Nat := succ d29
+def d31 : Nat := succ d30
+def d32 : Nat := succ d31
+def d33 : Nat := succ d32
+def d34 : Nat := succ d33
+def d35 : Nat := succ d34
+def d36 : Nat := succ d35
+def d37 : Nat := succ d36
+def d38 : Nat := succ d37
+def d39 : Nat := succ d38
+def d40 : Nat := succ d39
+def d41 : Nat := succ d40
+def d42 : Nat := succ d41
+def d43 : Nat := succ d42
+def d44 : Nat := succ d43
+def d45 : Nat := succ d44
+def d46 : Nat := succ d45
+def d47 : Nat := succ d46
+def d48 : Nat := succ d47
+def d49 : Nat := succ d48
+def d50 : Nat := succ d49
+def d51 : Nat := succ d50
+def d52 : Nat := succ d51
+def d53 : Nat := succ d52
+def d54 : Nat := succ d53
+def d55 : Nat := succ d54
+def d56 : Nat := succ d55
+def d57 : Nat := succ d56
+def d58 : Nat := succ d57
+def d59 : Nat := succ d58
+def d60 : Nat := succ d59
+def d61 : Nat := succ d60
+def d62 : Nat := succ d61
+def d63 : Nat := succ d62
+def d64 : Nat := succ d63
+def d65 : Nat := succ d64
+def d66 : Nat := succ d65
+def d67 : Nat := succ d66
+def d68 : Nat := succ d67
+def d69 : Nat := succ d68
+def d70 : Nat := succ d69
+def d71 : Nat := succ d70
+def d72 : Nat := succ d71
+def d73 : Nat := succ d72
+def d74 : Nat := succ d73
+def d75 : Nat := succ d74
+def d76 : Nat := succ d75
+def d77 : Nat := succ d76
+def d78 : Nat := succ d77
+def d79 : Nat := succ d78
+
+-- z for zero, s m for succ m. The extra argument keeps the branch that is not
+-- taken from being computed.
+def case : forall (X : Type), X -> (Nat -> X) -> Nat -> X :=
+  fun X z s n => rec1 (fun _ => Nat -> X) (fun _ => z) (fun m _ _ => s m) n zero
+
+-- Tests answer zero for no and one for yes.
+def eqb : Nat -> Nat -> Nat :=
+  rec1 (fun _ => Nat -> Nat) (case Nat one (fun _ => zero)) (fun _ r => case Nat zero r)
+def ltb : Nat -> Nat -> Nat :=
+  rec1 (fun _ => Nat -> Nat) (case Nat zero (fun _ => one)) (fun _ r => case Nat zero r)
+
+def Mem : Type := Nat -> Nat -> Nat
+def set : (Nat -> Nat) -> Nat -> Nat -> Nat -> Nat :=
+  fun f i x j => case Nat (f j) (fun _ => x) (eqb j i)
+def put : Mem -> Nat -> Nat -> Nat -> Mem :=
+  fun M b i x c j => case (Nat -> Nat) (fun y => M c y) (fun _ y => set (M c) i x y) (eqb c b) j
+
+def Code : Type := Nat -> Nat -> Nat
+def ins : Nat -> Nat -> Nat -> Nat -> Nat -> Nat :=
+  fun o a b c => case Nat o (case Nat a (case Nat b (fun _ => c)))
+def line : (Nat -> Nat) -> Code -> Code := case (Nat -> Nat)
+
+-- One instruction. `next pc M` is what happens if the machine goes on.
+def act : forall (X : Type), X -> X -> (Nat -> Mem -> X) ->
+    Nat -> Nat -> Nat -> Nat -> Nat -> Mem -> X :=
+  fun X stop accept next pc o a b c =>
+    case (Mem -> X) (fun M => stop) (
+    case (Mem -> X) (fun M => accept) (
+    case (Mem -> X) (fun M => next (succ pc) (put M d0 a (M b (M d0 c)))) (
+    case (Mem -> X) (fun M => next (succ pc) (put M a (M d0 b) (M d0 c))) (
+    case (Mem -> X) (fun M => next (succ pc) (put M d0 a (succ (M d0 a)))) (
+    case (Mem -> X) (fun M => next (succ pc) (put M d0 a (pred (M d0 a)))) (
+    case (Mem -> X) (fun M => next (case Nat b (fun _ => succ pc) (M d0 a)) M) (
+    case (Mem -> X) (fun M => next a M) (
+    case (Mem -> X) (fun M => next (case Nat c (fun _ => succ pc) (ltb (M d0 a) (M d0 b))) M) (
+    case (Mem -> X) (fun M => next (case Nat c (fun _ => succ pc) (eqb (M d0 a) (M d0 b))) M) (
+    fun _ M => stop)))))))))) o
+def step : forall (X : Type), X -> X -> (Nat -> Mem -> X) -> Code -> Nat -> Mem -> X :=
+  fun X stop accept next code pc =>
+    act X stop accept next pc (code pc d0) (code pc d1) (code pc d2) (code pc d3)
+
+-- Started at pc with memory M, the machine accepts within n steps.
+def Accepts : Code -> Nat -> Nat -> Mem -> Prop :=
+  fun code => rec1 (fun _ => Nat -> Mem -> Prop) (fun _ _ => False)
+    (fun _ r => step Prop False True r code)
+
+-- The memory k steps later. Used only to name states inside proofs.
+def after : Code -> Nat -> Nat -> Mem -> Mem :=
+  fun code => rec1 (fun _ => Nat -> Mem -> Mem) (fun _ M => M)
+    (fun _ r pc M => step Mem M M r code pc M)
+
+-- More time never hurts.
+theorem act_mono : forall (r s : Nat -> Mem -> Prop), (forall (pc : Nat) (M : Mem), r pc M -> s pc M) ->
+    forall (pc a b c o : Nat) (M : Mem),
+      act Prop False True r pc o a b c M -> act Prop False True s pc o a b c M :=
+  fun r s up pc a b c =>
+    rec0 (fun o => forall (M : Mem), act Prop False True r pc (o) a b c M -> act Prop False True s pc (o) a b c M)
+      (fun M h => h)
+    (fun o1 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ o) a b c M -> act Prop False True s pc (succ o) a b c M)
+      (fun M h => h)
+    (fun o2 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ o)) a b c M -> act Prop False True s pc (succ (succ o)) a b c M)
+      (fun M => up (succ pc) (put M d0 a (M b (M d0 c))))
+    (fun o3 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ o))) a b c M -> act Prop False True s pc (succ (succ (succ o))) a b c M)
+      (fun M => up (succ pc) (put M a (M d0 b) (M d0 c)))
+    (fun o4 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ o)))) a b c M -> act Prop False True s pc (succ (succ (succ (succ o)))) a b c M)
+      (fun M => up (succ pc) (put M d0 a (succ (M d0 a))))
+    (fun o5 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ (succ o))))) a b c M -> act Prop False True s pc (succ (succ (succ (succ (succ o))))) a b c M)
+      (fun M => up (succ pc) (put M d0 a (pred (M d0 a))))
+    (fun o6 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ (succ (succ o)))))) a b c M -> act Prop False True s pc (succ (succ (succ (succ (succ (succ o)))))) a b c M)
+      (fun M => up (case Nat b (fun _ => succ pc) (M d0 a)) M)
+    (fun o7 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ (succ (succ (succ o))))))) a b c M -> act Prop False True s pc (succ (succ (succ (succ (succ (succ (succ o))))))) a b c M)
+      (fun M => up a M)
+    (fun o8 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ (succ (succ (succ (succ o)))))))) a b c M -> act Prop False True s pc (succ (succ (succ (succ (succ (succ (succ (succ o)))))))) a b c M)
+      (fun M => up (case Nat c (fun _ => succ pc) (ltb (M d0 a) (M d0 b))) M)
+    (fun o9 _ => rec0 (fun o => forall (M : Mem), act Prop False True r pc (succ (succ (succ (succ (succ (succ (succ (succ (succ o))))))))) a b c M -> act Prop False True s pc (succ (succ (succ (succ (succ (succ (succ (succ (succ o))))))))) a b c M)
+      (fun M => up (case Nat c (fun _ => succ pc) (eqb (M d0 a) (M d0 b))) M)
+    (fun o10 _ M h => h) o9) o8) o7) o6) o5) o4) o3) o2) o1)
+theorem more_time : forall (code : Code) (n pc : Nat) (M : Mem),
+    Accepts code n pc M -> Accepts code (succ n) pc M :=
+  fun code => rec0 (fun n => forall (pc : Nat) (M : Mem),
+      Accepts code n pc M -> Accepts code (succ n) pc M)
+    (fun pc M no => no (Accepts code one pc M))
+    (fun n ih pc => act_mono (Accepts code n) (Accepts code (succ n)) ih pc
+      (code pc d1) (code pc d2) (code pc d3) (code pc d0))
+theorem ahead : forall (code : Code) (k n pc : Nat) (M : Mem),
+    Accepts code n pc M -> Accepts code (add n k) pc M :=
+  fun code k n pc M h => rec0 (fun j => Accepts code (add n j) pc M) h
+    (fun j => more_time code (add n j) pc M) k
+
+-- What the tests say.
+theorem yes : forall (n : Nat), Not (Eq Nat (succ n) zero) :=
+  fun n e => zero_not_succ n (symm Nat (succ n) zero e)
+theorem eqb_true : forall (a b : Nat), Not (Eq Nat (eqb a b) zero) -> Eq Nat a b :=
+  rec0 (fun a => forall (b : Nat), Not (Eq Nat (eqb a b) zero) -> Eq Nat a b)
+    (rec0 (fun b => Not (Eq Nat (eqb zero b) zero) -> Eq Nat zero b)
+      (fun _ => refl Nat zero)
+      (fun b _ h => h (refl Nat zero) (Eq Nat zero (succ b))))
+    (fun a ih => rec0 (fun b => Not (Eq Nat (eqb (succ a) b) zero) -> Eq Nat (succ a) b)
+      (fun h => h (refl Nat zero) (Eq Nat (succ a) zero))
+      (fun b _ h => cong Nat Nat succ a b (ih b h)))
+
+def Below : Nat -> Nat -> Prop := fun a b => Not (Eq Nat (ltb a b) zero)
+theorem below_succ : forall (a b : Nat), Below a b -> Below a (succ b) :=
+  rec0 (fun a => forall (b : Nat), Below a b -> Below a (succ b))
+    (fun b h => yes zero)
+    (fun a ih => rec0 (fun b => Below (succ a) b -> Below (succ a) (succ b))
+      (fun h => h (refl Nat zero) (Below (succ a) one))
+      (fun b _ h => ih b h))
+theorem below_self : forall (a : Nat), Below a (succ a) :=
+  rec0 (fun a => Below a (succ a)) (yes zero) (fun a ih => ih)
+theorem below_not_equal : forall (a b : Nat), Below a b -> Eq Nat (eqb a b) zero :=
+  rec0 (fun a => forall (b : Nat), Below a b -> Eq Nat (eqb a b) zero)
+    (rec0 (fun b => Below zero b -> Eq Nat (eqb zero b) zero)
+      (fun h => h (refl Nat zero) (Eq Nat one zero))
+      (fun b _ _ => refl Nat zero))
+    (fun a ih => rec0 (fun b => Below (succ a) b -> Eq Nat (eqb (succ a) b) zero)
+      (fun _ => refl Nat zero)
+      (fun b _ h => ih b h))

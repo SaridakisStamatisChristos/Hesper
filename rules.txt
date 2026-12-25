@@ -1,0 +1,79 @@
+; The rules of Hesper: the same rules as hesper.py, written as a table.
+;
+; Each line says: the first tree is derivable if the ones after <- are.
+; (f x y) is a tree. Words listed under symbols are fixed; any other word stands
+; for any tree at all. 0, 1, 2... abbreviate z, (s z), (s (s z))...
+;
+; Terms    (sort l) nat zero succ (rec l) (pi A B) (lam b) (app f x)
+;          (var i)    counts binders outward, so (var 0) is the nearest
+;          (def A t)  a definition, carried whole: its type and its body
+;          (thm A)    some proof of the statement A
+; Values   terms that cannot compute, and
+;          (vlam e b) (vpi a e B)  a binder with the values e of its free names
+;          (sp f x)                f applied to x
+;          (gen d)                 the unknown introduced at depth d
+; Context  (ctx g e d)  types g and values e of the names in scope, d of them
+
+symbols z s nil cons ctx sort nat zero succ rec pi lam app var def thm
+symbols vlam vpi sp gen Eval Apply Same Max Imax Look RecType Infer Check Def Thm
+
+; (Eval e t v)      with names standing for e, the term t means v
+(Eval e (sort l) (sort l)) <-
+(Eval e nat nat) <-
+(Eval e zero zero) <-
+(Eval e succ succ) <-
+(Eval e (rec l) (rec l)) <-
+(Eval e (thm A) (thm A)) <-
+(Eval e (def A t) v) <- (Eval nil t v)
+(Eval (cons v e) (var z) v) <-
+(Eval (cons w e) (var (s i)) v) <- (Eval e (var i) v)
+(Eval e (pi A B) (vpi a e B)) <- (Eval e A a)
+(Eval e (lam b) (vlam e b)) <-
+(Eval e (app f x) v) <- (Eval e f g) (Eval e x y) (Apply g y v)
+
+; (Apply f x v)     f applied to x is v
+(Apply (vlam e b) x v) <- (Eval (cons x e) b v)
+(Apply (sp (sp (sp (rec l) P) p) q) zero p) <-
+(Apply (sp (sp (sp (rec l) P) p) q) (sp succ n) v) <- (Apply (sp (sp (sp (rec l) P) p) q) n r) (Apply q n h) (Apply h r v)
+(Apply f x (sp f x)) <-
+
+; (Same d x y)      x and y are equal by computation; d is an unused depth
+(Same d x x) <-
+(Same d (sp f x) (sp g y)) <- (Same d f g) (Same d x y)
+(Same d (vpi a e B) (vpi b f C)) <- (Same d a b) (Eval (cons (gen d) e) B v) (Eval (cons (gen d) f) C w) (Same (s d) v w)
+(Same d f g) <- (Apply f (gen d) v) (Apply g (gen d) w) (Same (s d) v w)
+
+; (Max i j k)       k is the larger level.  (Imax i j k)  0 if j is 0, else the larger
+(Max z j j) <-
+(Max i z i) <-
+(Max (s i) (s j) (s k)) <- (Max i j k)
+(Imax i z z) <-
+(Imax i (s j) k) <- (Max i (s j) k)
+
+; (Look g i a)      name i has type a in g
+(Look (cons a g) z a) <-
+(Look (cons b g) (s i) a) <- (Look g i a)
+
+; (RecType l v)     v is the type of recursion on Nat into (sort l)
+(RecType l v) <- (Eval nil (pi (pi nat (sort l)) (pi (app (var 0) zero) (pi (pi nat (pi (app (var 2) (var 0)) (app (var 3) (app succ (var 1))))) (pi nat (app (var 3) (var 0)))))) v)
+
+; (Infer c t a)     in context c, the term t has type a
+(Infer c (sort l) (sort (s l))) <-
+(Infer c nat (sort 1)) <-
+(Infer c zero nat) <-
+(Infer c succ (vpi nat nil nat)) <-
+(Infer c (rec l) v) <- (RecType l v)
+(Infer c (def A t) a) <- (Def A t a)
+(Infer c (thm A) a) <- (Thm A a)
+(Infer (ctx g e d) (var i) a) <- (Look g i a)
+(Infer (ctx g e d) (pi A B) (sort k)) <- (Infer (ctx g e d) A (sort i)) (Eval e A a) (Infer (ctx (cons a g) (cons (gen d) e) (s d)) B (sort j)) (Imax i j k)
+(Infer (ctx g e d) (app f x) b) <- (Infer (ctx g e d) f (vpi a h B)) (Check (ctx g e d) x a) (Eval e x v) (Eval (cons v h) B b)
+
+; (Check c t a)     in context c, the term t may be used at type a
+(Check (ctx g e d) (lam t) (vpi a h B)) <- (Eval (cons (gen d) h) B b) (Check (ctx (cons a g) (cons (gen d) e) (s d)) t b)
+(Check (ctx g e d) t a) <- (Infer (ctx g e d) t b) (Same d b a)
+
+; (Def A t a)       t is a good definition of type A, and A means a
+; (Thm A a)         the statement A has a proof, and A means a
+(Def A t a) <- (Infer (ctx nil nil z) A (sort l)) (Eval nil A a) (Check (ctx nil nil z) t a)
+(Thm A a) <- (Infer (ctx nil nil z) A (sort z)) (Eval nil A a) (Check (ctx nil nil z) t a)

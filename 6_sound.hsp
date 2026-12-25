@@ -1,0 +1,344 @@
+-- The checker's machine code is sound, for any rules whatsoever.
+--
+-- Fix any kind of tree T with leaves and pairs, any property D of trees
+-- ("derivable") and any claim Goal. If D and Goal respect every rule in the
+-- table, and the machine accepts some certificate, then Goal holds.
+
+-- What one row of a rule demands or grants, about the trees k, a and b.
+def Row : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), T -> T -> T -> Nat -> Prop -> Nat -> Prop :=
+  fun T leaf pair D Goal k a b n rest =>
+    case Prop True (
+    case Prop (Eq T k (leaf n) -> rest) (
+    case Prop (Eq T k (pair a b) -> rest) (
+    case Prop (D k -> rest) (
+    case Prop (D k) (
+    case Prop Goal (
+    fun _ => True))))))
+
+-- What the first `size` rows from row q mean, when slot k holds the tree y k.
+def Rule : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) ->
+    (Nat -> T) -> Nat -> Nat -> Prop :=
+  fun T leaf pair D Goal op k ka kb y => rec1 (fun _ => Nat -> Prop) (fun _ => True)
+    (fun _ r q => Row T leaf pair D Goal (y (k q)) (y (ka q)) (y (kb q)) (ka q) (r (succ q)) (op q))
+
+-- D and Goal respect every rule, whatever trees the slots hold.
+def Respects : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) ->
+    (Nat -> Nat) -> Prop :=
+  fun T leaf pair D Goal start op k ka kb => forall (size r : Nat) (y : Nat -> T), Rule T leaf pair D Goal op k ka kb y size (start r)
+
+-- The memory the machine is started with: five banks of rules, one of certificate.
+def boot : (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) ->
+    (Nat -> Nat) -> Mem :=
+  fun start op k ka kb cert => line (fun _ => zero) (line cert (line start (line op (
+    line k (line ka (line kb (fun _ _ => zero)))))))
+
+-- What stays true while it runs. N cells exist, and cell i stands for the tree v i.
+def Facts : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Nat -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) -> (Nat -> Nat) ->
+    (Nat -> T) -> Prop :=
+  fun T leaf pair D Goal N fst snd slot prv v => forall (P : Prop), (
+    (forall (i : Nat), Eq Nat (fst i) zero -> Eq T (v i) (leaf (snd i))) ->
+    (forall (i a : Nat), Eq Nat (fst i) (succ a) ->
+      And (Eq T (v i) (pair (v a) (v (snd i)))) (And (Below a N) (Below (snd i) N))) ->
+    (forall (i : Nat), Below (slot i) N) ->
+    (forall (i : Nat), Not (Eq Nat (prv i) zero) -> And (Below i N) (D (v i))) -> P) -> P
+
+def setv : forall (T : Type), (Nat -> T) -> Nat -> T -> Nat -> T :=
+  fun T v N w i => case T (v i) (fun _ => w) (eqb i N)
+
+-- A new cell does not disturb the old ones.
+theorem old_cell : forall (T : Type) (v : Nat -> T) (N : Nat) (w : T) (a : Nat),
+    Below a N -> Eq T (v a) (setv T v N w a) :=
+  fun T v N w a h => symm Nat (eqb a N) zero (below_not_equal a N h)
+    (fun c => Eq T (v a) (case T (v a) (fun _ => w) c)) (refl T (v a))
+theorem old_pair : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (v : Nat -> T) (N : Nat) (w : T) (t : T) (a b : Nat),
+    And (Eq T t (pair (v a) (v b))) (And (Below a N) (Below b N)) ->
+    And (Eq T t (pair (setv T v N w a) (setv T v N w b))) (And (Below a (succ N)) (Below b (succ N))) :=
+  fun T leaf pair D Goal v N w t a b h => h
+    (And (Eq T t (pair (setv T v N w a) (setv T v N w b))) (And (Below a (succ N)) (Below b (succ N))))
+    (fun e hh => hh
+      (And (Eq T t (pair (setv T v N w a) (setv T v N w b))) (And (Below a (succ N)) (Below b (succ N))))
+      (fun ha hb => both (Eq T t (pair (setv T v N w a) (setv T v N w b)))
+        (And (Below a (succ N)) (Below b (succ N)))
+        (old_cell T v N w b hb (fun y => Eq T t (pair (setv T v N w a) y))
+          (old_cell T v N w a ha (fun x => Eq T t (pair x (v b))) e))
+        (both (Below a (succ N)) (Below b (succ N)) (below_succ a N ha) (below_succ b N hb))))
+
+theorem facts_cell : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (N : Nat) (fst snd slot prv : Nat -> Nat) (v : Nat -> T)
+    (a b : Nat) (w : T),
+    Facts T leaf pair D Goal N fst snd slot prv v ->
+    (Eq Nat a zero -> Eq T w (leaf b)) ->
+    (forall (x : Nat), Eq Nat a (succ x) ->
+      And (Eq T w (pair (v x) (v b))) (And (Below x N) (Below b N))) ->
+    Facts T leaf pair D Goal (succ N) (set fst N a) (set snd N b) slot prv (setv T v N w) :=
+  fun T leaf pair D Goal N fst snd slot prv v a b w facts isleaf ispair P k => facts P (fun f1 f2 f3 f4 => k
+    (fun i => rec0 (fun c => Eq Nat (case Nat (fst i) (fun _ => a) c) zero ->
+        Eq T (case T (v i) (fun _ => w) c) (leaf (case Nat (snd i) (fun _ => b) c)))
+      (f1 i) (fun _ _ => isleaf) (eqb i N))
+    (fun i x => rec0 (fun c => Eq Nat (case Nat (fst i) (fun _ => a) c) (succ x) ->
+        And (Eq T (case T (v i) (fun _ => w) c)
+              (pair (setv T v N w x) (setv T v N w (case Nat (snd i) (fun _ => b) c))))
+            (And (Below x (succ N)) (Below (case Nat (snd i) (fun _ => b) c) (succ N))))
+      (fun e => old_pair T leaf pair D Goal v N w (v i) x (snd i) (f2 i x e))
+      (fun _ _ e => old_pair T leaf pair D Goal v N w w x b (ispair x e))
+      (eqb i N))
+    (fun i => below_succ (slot i) N (f3 i))
+    (fun i p => f4 i p (And (Below i (succ N)) (D (setv T v N w i))) (fun hi hd =>
+      both (Below i (succ N)) (D (setv T v N w i)) (below_succ i N hi)
+        (old_cell T v N w i hi D hd))))
+
+theorem facts_slot : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (N : Nat) (fst snd slot prv : Nat -> Nat) (v : Nat -> T) (a b : Nat),
+    Facts T leaf pair D Goal N fst snd slot prv v -> Below b N -> Facts T leaf pair D Goal N fst snd (set slot a b) prv v :=
+  fun T leaf pair D Goal N fst snd slot prv v a b facts hb P k => facts P (fun f1 f2 f3 f4 => k f1 f2
+    (fun i => rec0 (fun c => Below (case Nat (slot i) (fun _ => b) c) N) (f3 i) (fun _ _ => hb) (eqb i a))
+    f4)
+
+theorem facts_proven : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (N : Nat) (fst snd slot prv : Nat -> Nat) (v : Nat -> T) (i : Nat),
+    Facts T leaf pair D Goal N fst snd slot prv v -> Below i N -> D (v i) ->
+    Facts T leaf pair D Goal N fst snd slot (set prv i one) v :=
+  fun T leaf pair D Goal N fst snd slot prv v i facts hi hd P k => facts P (fun f1 f2 f3 f4 => k f1 f2 f3
+    (fun j => rec0 (fun c => Eq Nat (eqb j i) c ->
+        Not (Eq Nat (case Nat (prv j) (fun _ => one) c) zero) -> And (Below j N) (D (v j)))
+      (fun _ => f4 j)
+      (fun c _ e _ => symm Nat j i
+        (eqb_true j i (fun z => zero_not_succ c (trans Nat zero (eqb j i) (succ c)
+          (symm Nat (eqb j i) zero z) e)))
+        (fun x => And (Below x N) (D (v x)))
+        (both (Below i N) (D (v i)) hi hd))
+      (eqb j i) (refl Nat (eqb j i))))
+
+-- Running the program.
+def Acc : Nat -> Nat -> Mem -> Prop := Accepts program
+def aft : Nat -> Nat -> Mem -> Mem := after program
+
+theorem halted : forall (n : Nat) (M : Mem), Acc n at_stop M -> False :=
+  fun n M h => ahead program one n at_stop M h
+-- After a test that jumps to stop when it fails, it did not fail.
+theorem passed : forall (n pc c : Nat) (M : Mem), Acc n (case Nat at_stop (fun _ => pc) c) M ->
+    forall (P : Prop), (Not (Eq Nat c zero) -> Acc n pc M -> P) -> P :=
+  fun n pc c M h P => rec0 (fun x => Acc n (case Nat at_stop (fun _ => pc) x) M ->
+      (Not (Eq Nat x zero) -> Acc n pc M -> P) -> P)
+    (fun g _ => halted n M g P)
+    (fun x _ g k => k (yes x) g) c h
+theorem was_zero : forall (n pc c : Nat) (M : Mem), Acc n (case Nat pc (fun _ => at_stop) c) M ->
+    forall (P : Prop), (Eq Nat c zero -> Acc n pc M -> P) -> P :=
+  fun n pc c M h P => rec0 (fun x => Acc n (case Nat pc (fun _ => at_stop) x) M ->
+      (Eq Nat x zero -> Acc n pc M -> P) -> P)
+    (fun g k => k (refl Nat zero) g)
+    (fun x _ g _ => halted n M g P) c h
+
+def rP : Nat := d0
+def rN : Nat := d1
+def rQ : Nat := d2
+def rC : Nat := d3
+def rA : Nat := d4
+def rB : Nat := d5
+def bCERT : Nat := d1
+def bSTART : Nat := d2
+def bOP : Nat := d3
+def bK : Nat := d4
+def bKA : Nat := d5
+def bKB : Nat := d6
+def bFST : Nat := d7
+def bSND : Nat := d8
+def bSLOT : Nat := d9
+def bPROVEN : Nat := d10
+
+def Obeys : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Mem -> Prop :=
+  fun T leaf pair D Goal M => Respects T leaf pair D Goal (M bSTART) (M bOP) (M bK) (M bKA) (M bKB)
+def State : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Mem -> (Nat -> T) -> Prop :=
+  fun T leaf pair D Goal M => Facts T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (M bPROVEN)
+def Rest : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Mem -> (Nat -> T) -> Nat -> Prop :=
+  fun T leaf pair D Goal M v size => Rule T leaf pair D Goal (M bOP) (M bK) (M bKA) (M bKB) (fun j => v (M bSLOT j)) size (M d0 rQ)
+
+-- Accepting within n steps from either loop, in a good state, is enough for Goal.
+def MainOk : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Nat -> Prop :=
+  fun T leaf pair D Goal n => forall (M : Mem) (v : Nat -> T), Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v -> Acc n at_main M -> Goal
+def RowOk : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Nat -> Prop :=
+  fun T leaf pair D Goal n => forall (M : Mem) (v : Nat -> T), Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v ->
+    (forall (size : Nat), Rest T leaf pair D Goal M v size) -> Acc n at_row M -> Goal
+
+-- Command 0: a new cell.
+def cellA : Mem -> Nat -> Mem := fun M a =>
+  put (put (put (put M d0 rA a) d0 rP (succ (M d0 rP)))
+    d0 rB (M bCERT (succ (M d0 rP)))) d0 rP (succ (succ (M d0 rP)))
+theorem do_cell : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    MainOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v -> Acc n at_cell M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts h =>
+    rec0 (fun a => Acc n (add at_cell d4) (cellA M a) -> Goal)
+      (fun g => again (aft d5 (add at_cell d4) (cellA M zero))
+        (setv T v (M d0 rN) (leaf (M bCERT (succ (M d0 rP))))) obeys
+        (facts_cell T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (M bPROVEN) v
+          zero (M bCERT (succ (M d0 rP))) (leaf (M bCERT (succ (M d0 rP)))) facts
+          (fun _ => refl T (leaf (M bCERT (succ (M d0 rP)))))
+          (fun x e => zero_not_succ x e (And (Eq T (leaf (M bCERT (succ (M d0 rP))))
+              (pair (v x) (v (M bCERT (succ (M d0 rP))))))
+            (And (Below x (M d0 rN)) (Below (M bCERT (succ (M d0 rP))) (M d0 rN))))))
+        (ahead program d5 n (add at_cell d4) (cellA M zero) g))
+      (fun a _ g => passed n (add at_cell d7) (ltb a (M d0 rN))
+          (aft d3 (add at_cell d4) (cellA M (succ a)))
+          (ahead program d3 n (add at_cell d4) (cellA M (succ a)) g) Goal (fun ha g1 =>
+        passed n (add at_cell d8) (ltb (M bCERT (succ (M d0 rP))) (M d0 rN))
+          (aft d3 (add at_cell d4) (cellA M (succ a)))
+          (ahead program d1 n (add at_cell d7) (aft d3 (add at_cell d4) (cellA M (succ a))) g1)
+          Goal (fun hb g2 =>
+        again (aft d5 (add at_cell d8) (aft d3 (add at_cell d4) (cellA M (succ a))))
+          (setv T v (M d0 rN) (pair (v a) (v (M bCERT (succ (M d0 rP)))))) obeys
+          (facts_cell T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (M bPROVEN) v
+            (succ a) (M bCERT (succ (M d0 rP))) (pair (v a) (v (M bCERT (succ (M d0 rP))))) facts
+            (fun e => yes a e (Eq T (pair (v a) (v (M bCERT (succ (M d0 rP)))))
+              (leaf (M bCERT (succ (M d0 rP))))))
+            (fun x e => succ_inj a x e (fun y =>
+                And (Eq T (pair (v a) (v (M bCERT (succ (M d0 rP))))) (pair (v y) (v (M bCERT (succ (M d0 rP))))))
+                  (And (Below y (M d0 rN)) (Below (M bCERT (succ (M d0 rP))) (M d0 rN))))
+              (both (Eq T (pair (v a) (v (M bCERT (succ (M d0 rP))))) (pair (v a) (v (M bCERT (succ (M d0 rP))))))
+                (And (Below a (M d0 rN)) (Below (M bCERT (succ (M d0 rP))) (M d0 rN)))
+                (refl T (pair (v a) (v (M bCERT (succ (M d0 rP))))))
+                (both (Below a (M d0 rN)) (Below (M bCERT (succ (M d0 rP))) (M d0 rN)) ha hb))))
+          (ahead program d5 n (add at_cell d8) (aft d3 (add at_cell d4) (cellA M (succ a))) g2))))
+      (M bCERT (M d0 rP))
+      (ahead program d4 n at_cell M h)
+
+-- Command 1: fill a slot.
+theorem do_slot : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    MainOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v -> Acc n at_slot M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts h =>
+    passed n (add at_slot d5) (ltb (M bCERT (succ (M d0 rP))) (M d0 rN)) (aft d5 at_slot M)
+      (ahead program d5 n at_slot M h) Goal (fun hb g =>
+    again (aft d2 (add at_slot d5) (aft d5 at_slot M)) v obeys
+      (facts_slot T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (M bPROVEN) v
+        (M bCERT (M d0 rP)) (M bCERT (succ (M d0 rP))) facts hb)
+      (ahead program d2 n (add at_slot d5) (aft d5 at_slot M) g))
+
+-- Command 2: start a rule.
+theorem do_rule : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    RowOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v -> Acc n at_rule M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts h =>
+    again (aft d3 at_rule M) v obeys facts
+      (fun size => obeys size (M bCERT (M d0 rP)) (fun j => v (M bSLOT j)))
+      (ahead program d3 n at_rule M h)
+
+-- Which command?
+def mainC : Mem -> Nat -> Mem := fun M c => put (put M d0 rC c) d0 rP (succ (M d0 rP))
+theorem do_main : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat), MainOk T leaf pair D Goal n -> RowOk T leaf pair D Goal n -> MainOk T leaf pair D Goal (succ n) :=
+  fun T leaf pair D Goal n main_ok row_ok M v obeys facts h =>
+    rec0 (fun c => Acc n (add at_main d2) (mainC M c) -> Goal)
+      (fun g => do_cell T leaf pair D Goal n (aft d1 (add at_main d2) (mainC M d0)) v main_ok obeys facts
+        (ahead program d1 n (add at_main d2) (mainC M d0) g))
+      (fun c1 _ => rec0 (fun c => Acc n (add at_main d2) (mainC M (succ c)) -> Goal)
+        (fun g => do_slot T leaf pair D Goal n (aft d3 (add at_main d2) (mainC M d1)) v main_ok obeys facts
+          (ahead program d3 n (add at_main d2) (mainC M d1) g))
+        (fun c2 _ => rec0 (fun c => Acc n (add at_main d2) (mainC M (succ (succ c))) -> Goal)
+          (fun g => do_rule T leaf pair D Goal n (aft d5 (add at_main d2) (mainC M d2)) v row_ok obeys facts
+            (ahead program d5 n (add at_main d2) (mainC M d2) g))
+          (fun c3 _ g => ahead program d6 n (add at_main d2) (mainC M (succ (succ (succ c3)))) g Goal)
+          c2)
+        c1)
+      (M bCERT (M d0 rP))
+      (ahead program d1 (succ n) at_main M h)
+
+-- The five kinds of row.
+theorem do_leaf : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    RowOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v ->
+    (Eq T (v (M d0 rA)) (leaf (M bKA (M d0 rQ))) -> forall (size : Nat), Rest T leaf pair D Goal (put M d0 rQ (succ (M d0 rQ))) v size) ->
+    Acc n at_leaf M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts rest h =>
+    was_zero n at_leaf2 (M bFST (M d0 rA)) (aft d2 at_leaf M)
+      (ahead program d2 n at_leaf M h) Goal (fun e1 g1 =>
+    passed n (add at_leaf2 d3) (eqb (M bSND (M d0 rA)) (M bKA (M d0 rQ)))
+      (aft d3 at_leaf2 (aft d2 at_leaf M))
+      (ahead program d3 n at_leaf2 (aft d2 at_leaf M) g1) Goal (fun e2 g2 =>
+    again (aft d2 (add at_leaf2 d3) (aft d3 at_leaf2 (aft d2 at_leaf M))) v obeys facts
+      (rest (facts (Eq T (v (M d0 rA)) (leaf (M bKA (M d0 rQ)))) (fun f1 _ _ _ =>
+        eqb_true (M bSND (M d0 rA)) (M bKA (M d0 rQ)) e2
+          (fun x => Eq T (v (M d0 rA)) (leaf x)) (f1 (M d0 rA) e1))))
+      (ahead program d2 n (add at_leaf2 d3) (aft d3 at_leaf2 (aft d2 at_leaf M)) g2)))
+
+theorem do_pair : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    RowOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v ->
+    (Eq T (v (M d0 rA)) (pair (v (M bSLOT (M bKA (M d0 rQ)))) (v (M bSLOT (M bKB (M d0 rQ))))) ->
+      forall (size : Nat), Rest T leaf pair D Goal (put M d0 rQ (succ (M d0 rQ))) v size) ->
+    Acc n at_pair M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts rest h =>
+    passed n (add at_pair d5) (eqb (M bFST (M d0 rA)) (succ (M bSLOT (M bKA (M d0 rQ)))))
+      (aft d5 at_pair M) (ahead program d5 n at_pair M h) Goal (fun e1 g1 =>
+    passed n (add at_pair d9) (eqb (M bSND (M d0 rA)) (M bSLOT (M bKB (M d0 rQ))))
+      (aft d4 (add at_pair d5) (aft d5 at_pair M))
+      (ahead program d4 n (add at_pair d5) (aft d5 at_pair M) g1) Goal (fun e2 g2 =>
+    again (aft d2 (add at_pair d9) (aft d4 (add at_pair d5) (aft d5 at_pair M))) v obeys facts
+      (rest (facts (Eq T (v (M d0 rA)) (pair (v (M bSLOT (M bKA (M d0 rQ)))) (v (M bSLOT (M bKB (M d0 rQ))))))
+        (fun _ f2 _ _ => f2 (M d0 rA) (M bSLOT (M bKA (M d0 rQ)))
+          (eqb_true (M bFST (M d0 rA)) (succ (M bSLOT (M bKA (M d0 rQ)))) e1)
+          (Eq T (v (M d0 rA)) (pair (v (M bSLOT (M bKA (M d0 rQ)))) (v (M bSLOT (M bKB (M d0 rQ))))))
+          (fun e _ => eqb_true (M bSND (M d0 rA)) (M bSLOT (M bKB (M d0 rQ))) e2
+            (fun x => Eq T (v (M d0 rA)) (pair (v (M bSLOT (M bKA (M d0 rQ)))) (v x))) e))))
+      (ahead program d2 n (add at_pair d9) (aft d4 (add at_pair d5) (aft d5 at_pair M)) g2)))
+
+theorem do_proven : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    RowOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v ->
+    (D (v (M d0 rA)) -> forall (size : Nat), Rest T leaf pair D Goal (put M d0 rQ (succ (M d0 rQ))) v size) ->
+    Acc n at_proven M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts rest h =>
+    passed n (add at_proven d2) (M bPROVEN (M d0 rA)) (aft d2 at_proven M)
+      (ahead program d2 n at_proven M h) Goal (fun e1 g1 =>
+    again (aft d2 (add at_proven d2) (aft d2 at_proven M)) v obeys facts
+      (rest (facts (D (v (M d0 rA))) (fun _ _ _ f4 =>
+        f4 (M d0 rA) e1 (D (v (M d0 rA))) (fun _ x => x))))
+      (ahead program d2 n (add at_proven d2) (aft d2 at_proven M) g1))
+
+theorem do_prove : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat) (M : Mem) (v : Nat -> T),
+    MainOk T leaf pair D Goal n -> Obeys T leaf pair D Goal M -> State T leaf pair D Goal M v -> Eq Nat (M d0 rC) zero -> Below (M d0 rA) (M d0 rN) ->
+    D (v (M d0 rA)) -> Acc n at_prove M -> Goal :=
+  fun T leaf pair D Goal n M v again obeys facts c0 ha hd h =>
+    again (aft d3 at_prove M) v obeys
+      (symm Nat (M d0 rC) zero c0
+        (fun x => Facts T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (set (M bPROVEN) (M d0 rA) (succ x)) v)
+        (facts_proven T leaf pair D Goal (M d0 rN) (M bFST) (M bSND) (M bSLOT) (M bPROVEN) v (M d0 rA) facts ha hd))
+      (ahead program d3 n at_prove M h)
+
+-- Which kind of row?
+def rowC : Mem -> Nat -> Mem := fun M c =>
+  put (put (put M d0 rC c) d0 rA (M bK (M d0 rQ))) d0 rA (M bSLOT (M bK (M d0 rQ)))
+def RowSays : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop), Mem -> (Nat -> T) -> Nat -> Prop := fun T leaf pair D Goal M v c =>
+  forall (size : Nat), Row T leaf pair D Goal (v (M bSLOT (M bK (M d0 rQ)))) (v (M bSLOT (M bKA (M d0 rQ))))
+    (v (M bSLOT (M bKB (M d0 rQ)))) (M bKA (M d0 rQ)) (Rest T leaf pair D Goal (put M d0 rQ (succ (M d0 rQ))) v size) c
+theorem do_row : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat), MainOk T leaf pair D Goal n -> RowOk T leaf pair D Goal n -> RowOk T leaf pair D Goal (succ n) :=
+  fun T leaf pair D Goal n main_ok row_ok M v obeys facts says h =>
+    rec0 (fun c => RowSays T leaf pair D Goal M v c -> Acc n at_sort (rowC M c) -> Goal)
+      (fun _ g => halted n (aft d1 at_sort (rowC M d0)) (ahead program d1 n at_sort (rowC M d0) g) Goal)
+    (fun c1 _ => rec0 (fun c => RowSays T leaf pair D Goal M v (succ c) -> Acc n at_sort (rowC M (succ c)) -> Goal)
+      (fun t g => do_leaf T leaf pair D Goal n (aft d3 at_sort (rowC M d1)) v row_ok obeys facts (fun e size => t size e) (ahead program d3 n at_sort (rowC M d1) g))
+    (fun c2 _ => rec0 (fun c => RowSays T leaf pair D Goal M v (succ (succ c)) -> Acc n at_sort (rowC M (succ (succ c))) -> Goal)
+      (fun t g => do_pair T leaf pair D Goal n (aft d5 at_sort (rowC M d2)) v row_ok obeys facts (fun e size => t size e) (ahead program d5 n at_sort (rowC M d2) g))
+    (fun c3 _ => rec0 (fun c => RowSays T leaf pair D Goal M v (succ (succ (succ c))) -> Acc n at_sort (rowC M (succ (succ (succ c)))) -> Goal)
+      (fun t g => do_proven T leaf pair D Goal n (aft d7 at_sort (rowC M d3)) v row_ok obeys facts (fun e size => t size e) (ahead program d7 n at_sort (rowC M d3) g))
+    (fun c4 _ => rec0 (fun c => RowSays T leaf pair D Goal M v (succ (succ (succ (succ c)))) -> Acc n at_sort (rowC M (succ (succ (succ (succ c))))) -> Goal)
+      (fun t g => do_prove T leaf pair D Goal n (aft d9 at_sort (rowC M d4)) v main_ok obeys facts (refl Nat zero)
+        (facts (Below (M bSLOT (M bK (M d0 rQ))) (M d0 rN)) (fun _ _ f3 _ => f3 (M bK (M d0 rQ)))) (t zero) (ahead program d9 n at_sort (rowC M d4) g))
+    (fun c5 _ => rec0 (fun c => RowSays T leaf pair D Goal M v (succ (succ (succ (succ (succ c))))) -> Acc n at_sort (rowC M (succ (succ (succ (succ (succ c)))))) -> Goal)
+      (fun t _ => t zero)
+    (fun c6 _ _ g => ahead program d12 n at_sort (rowC M (succ (succ (succ (succ (succ (succ c6))))))) g Goal) c5) c4) c3) c2) c1)
+      (M bOP (M d0 rQ))
+      (fun size => says (succ size))
+      (ahead program d2 (succ n) at_row M h)
+
+theorem both_loops : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop) (n : Nat), And (MainOk T leaf pair D Goal n) (RowOk T leaf pair D Goal n) :=
+  fun T leaf pair D Goal => rec0 (fun n => And (MainOk T leaf pair D Goal n) (RowOk T leaf pair D Goal n))
+    (both (MainOk T leaf pair D Goal zero) (RowOk T leaf pair D Goal zero) (fun M v _ _ no => no Goal) (fun M v _ _ _ no => no Goal))
+    (fun n ih => ih (And (MainOk T leaf pair D Goal (succ n)) (RowOk T leaf pair D Goal (succ n))) (fun m r =>
+      both (MainOk T leaf pair D Goal (succ n)) (RowOk T leaf pair D Goal (succ n)) (do_main T leaf pair D Goal n m r) (do_row T leaf pair D Goal n m r)))
+
+-- The theorem.
+theorem sound : forall (T : Type) (leaf : Nat -> T) (pair : T -> T -> T) (D : T -> Prop) (Goal : Prop)
+    (start op k ka kb cert : Nat -> Nat),
+    Respects T leaf pair D Goal start op k ka kb ->
+    forall (n : Nat), Accepts program n zero (boot start op k ka kb cert) -> Goal :=
+  fun T leaf pair D Goal start op k ka kb cert obeys n h =>
+    both_loops T leaf pair D Goal n Goal (fun main_ok _ =>
+      main_ok (aft d1 zero (boot start op k ka kb cert)) (fun _ => leaf zero) obeys
+        (fun P make => make
+          (fun _ _ => refl T (leaf zero))
+          (fun i a e => zero_not_succ a e (And (Eq T (leaf zero) (pair (leaf zero) (leaf zero)))
+            (And (Below a one) (Below zero one))))
+          (fun i => yes zero)
+          (fun i no => no (refl Nat zero) (And (Below i one) (D (leaf zero)))))
+        (ahead program d1 n zero (boot start op k ka kb cert) h))
