@@ -1,0 +1,171 @@
+-- Euclid, Elements IX.20: no number is as large as every prime.
+
+def Le : Nat -> Nat -> Prop := fun a b => Exists Nat (fun k => Eq Nat (add a k) b)
+def Lt : Nat -> Nat -> Prop := fun a b => Le (succ a) b
+def Divides : Nat -> Nat -> Prop := fun d n => Exists Nat (fun c => Eq Nat n (mul d c))
+def Prime : Nat -> Prop := fun p =>
+  And (Lt one p) (forall (d : Nat), Divides d p -> Or (Eq Nat d one) (Eq Nat d p))
+def factorial : Nat -> Nat := rec1 (fun _ => Nat) one (fun n r => mul r (succ n))
+
+-- Order
+
+theorem le_refl : forall (a : Nat), Le a a :=
+  fun a => witness Nat (fun k => Eq Nat (add a k) a) zero (refl Nat a)
+theorem le_add : forall (a k : Nat), Le a (add k a) :=
+  fun a k => witness Nat (fun j => Eq Nat (add a j) (add k a)) k (add_comm a k)
+theorem le_split : forall (a b : Nat), Le a b -> Or (Eq Nat a b) (Lt a b) :=
+  fun a b h => h (Or (Eq Nat a b) (Lt a b)) (
+    rec0 (fun k => Eq Nat (add a k) b -> Or (Eq Nat a b) (Lt a b))
+      (fun e => left (Eq Nat a b) (Lt a b) e)
+      (fun k _ e => right (Eq Nat a b) (Lt a b)
+        (witness Nat (fun j => Eq Nat (add (succ a) j) b) k
+          (trans Nat (add (succ a) k) (succ (add a k)) b (succ_add a k) e))))
+theorem lt_le : forall (a b c : Nat), Lt a b -> Le b (succ c) -> Le a c :=
+  fun a b c h k => h (Le a c) (fun i ei => k (Le a c) (fun j ej =>
+    witness Nat (fun x => Eq Nat (add a x) c) (add i j)
+      (succ_inj (add a (add i j)) c
+        (trans Nat (succ (add a (add i j))) (add (succ a) (add i j)) (succ c)
+          (symm Nat (add (succ a) (add i j)) (succ (add a (add i j))) (succ_add a (add i j)))
+          (trans Nat (add (succ a) (add i j)) (add (add (succ a) i) j) (succ c)
+            (symm Nat (add (add (succ a) i) j) (add (succ a) (add i j)) (add_assoc (succ a) i j))
+            (trans Nat (add (add (succ a) i) j) (add b j) (succ c)
+              (cong Nat Nat (fun x => add x j) (add (succ a) i) b ei)
+              ej))))))
+theorem lt_zero : forall (a : Nat), Not (Lt a zero) :=
+  fun a h => h False (fun k e =>
+    zero_not_succ (add a k)
+      (trans Nat zero (add (succ a) k) (succ (add a k))
+        (symm Nat (add (succ a) k) zero e) (succ_add a k)))
+theorem above_one : forall (n : Nat), Lt one n -> Exists Nat (fun e => Eq Nat n (succ (succ e))) :=
+  fun n h => h (Exists Nat (fun e => Eq Nat n (succ (succ e)))) (fun k e =>
+    witness Nat (fun x => Eq Nat n (succ (succ x))) k
+      (trans Nat n (add (succ one) k) (succ (succ k))
+        (symm Nat (add (succ one) k) n e) (add_comm (succ one) k)))
+
+-- Divisibility
+
+theorem divides_refl : forall (a : Nat), Divides a a :=
+  fun a => witness Nat (fun c => Eq Nat a (mul a c)) one
+    (symm Nat (add zero a) a (zero_add a))
+theorem divides_mul : forall (d a b : Nat), Divides d a -> Divides d (mul a b) :=
+  fun d a b h => h (Divides d (mul a b)) (fun c e =>
+    witness Nat (fun x => Eq Nat (mul a b) (mul d x)) (mul c b)
+      (trans Nat (mul a b) (mul (mul d c) b) (mul d (mul c b))
+        (cong Nat Nat (fun x => mul x b) a (mul d c) e)
+        (mul_assoc d c b)))
+theorem divides_trans : forall (a b c : Nat), Divides a b -> Divides b c -> Divides a c :=
+  fun a b c h k => k (Divides a c) (fun x e =>
+    symm Nat c (mul b x) e (Divides a) (divides_mul a b x h))
+theorem divides_le : forall (d m : Nat), Divides d (succ m) -> Le d (succ m) :=
+  fun d m h => h (Le d (succ m)) (
+    rec0 (fun c => Eq Nat (succ m) (mul d c) -> Le d (succ m))
+      (fun e => zero_not_succ m (symm Nat (succ m) zero e) (Le d (succ m)))
+      (fun c _ e => symm Nat (succ m) (add (mul d c) d) e (Le d) (le_add d (mul d c))))
+
+-- Nothing above one divides two neighbours.
+theorem neighbours : forall (e c d : Nat),
+    Not (Eq Nat (mul (succ (succ e)) d) (succ (mul (succ (succ e)) c))) :=
+  fun e => rec0 (fun c => forall (d : Nat),
+      Not (Eq Nat (mul (succ (succ e)) d) (succ (mul (succ (succ e)) c))))
+    (rec0 (fun d => Not (Eq Nat (mul (succ (succ e)) d) one))
+      (zero_not_succ zero)
+      (fun d _ h => zero_not_succ (add (mul (succ (succ e)) d) e)
+        (symm Nat (succ (add (mul (succ (succ e)) d) e)) zero
+          (succ_inj (succ (add (mul (succ (succ e)) d) e)) zero h))))
+    (fun c ih => rec0 (fun d =>
+        Not (Eq Nat (mul (succ (succ e)) d) (succ (mul (succ (succ e)) (succ c)))))
+      (zero_not_succ (mul (succ (succ e)) (succ c)))
+      (fun d _ h => ih d
+        (add_cancel (mul (succ (succ e)) d) (succ (mul (succ (succ e)) c)) (succ (succ e))
+          (trans Nat (mul (succ (succ e)) (succ d))
+              (succ (mul (succ (succ e)) (succ c)))
+              (add (succ (mul (succ (succ e)) c)) (succ (succ e)))
+            h
+            (symm Nat (add (succ (mul (succ (succ e)) c)) (succ (succ e)))
+              (succ (add (mul (succ (succ e)) c) (succ (succ e))))
+              (succ_add (mul (succ (succ e)) c) (succ (succ e))))))))
+
+-- Every number from one up to n divides n factorial.
+theorem divides_factorial : forall (n p : Nat), Le (succ p) n -> Divides (succ p) (factorial n) :=
+  rec0 (fun n => forall (p : Nat), Le (succ p) n -> Divides (succ p) (factorial n))
+    (fun p h => lt_zero p h (Divides (succ p) one))
+    (fun n ih p h => le_split (succ p) (succ n) h
+      (Divides (succ p) (mul (factorial n) (succ n)))
+      (fun e => symm Nat (succ p) (succ n) e
+        (fun x => Divides x (mul (factorial n) (succ n)))
+        (mul_comm (succ n) (factorial n) (Divides (succ n))
+          (divides_mul (succ n) (succ n) (factorial n) (divides_refl (succ n)))))
+      (fun l => divides_mul (succ p) (factorial n) (succ n)
+        (ih p (lt_le (succ p) (succ n) n l (le_refl (succ n))))))
+
+theorem factorial_above_zero : forall (n : Nat), Lt zero (factorial n) :=
+  rec0 (fun n => Lt zero (factorial n))
+    (le_refl one)
+    (fun n ih => ih (Lt zero (factorial (succ n))) (fun k e =>
+      e (fun x => Lt zero (mul x (succ n)))
+        (symm Nat (mul (add one k) (succ n)) (succ (add (mul (add one k) n) k))
+          (trans Nat (mul (add one k) (succ n)) (add (mul (add one k) n) (succ k))
+              (succ (add (mul (add one k) n) k))
+            (cong Nat Nat (add (mul (add one k) n)) (add one k) (succ k) (add_comm one k))
+            (refl Nat (succ (add (mul (add one k) n) k))))
+          (Lt zero)
+          (witness Nat (fun j => Eq Nat (add one j) (succ (add (mul (add one k) n) k)))
+            (add (mul (add one k) n) k)
+            (add_comm one (add (mul (add one k) n) k))))))
+
+-- It is absurd for a number above one to have no prime divisor. Euclid's own
+-- argument: if it is not prime, something smaller divides it, and so on down.
+def NoPrimeDivides : Nat -> Prop := fun m => forall (p : Nat), Prime p -> Not (Divides p m)
+
+theorem prime_divisor_below : forall (n m : Nat), Le m n -> Lt one m -> Not (NoPrimeDivides m) :=
+  rec0 (fun n => forall (m : Nat), Le m n -> Lt one m -> Not (NoPrimeDivides m))
+    (fun m le gt _ => above_one m gt False (fun x g =>
+      lt_zero (succ x) (g (fun y => Le y zero) le)))
+    (fun n ih m le gt none => none m
+      (both (Lt one m) (forall (d : Nat), Divides d m -> Or (Eq Nat d one) (Eq Nat d m)) gt
+        (fun d => rec0
+          (fun d0 => Divides d0 m -> Or (Eq Nat d0 one) (Eq Nat d0 m))
+          -- d = 0 would make m zero
+          (fun dv => dv (Or (Eq Nat zero one) (Eq Nat zero m)) (fun c e =>
+            right (Eq Nat zero one) (Eq Nat zero m)
+              (symm Nat m zero (trans Nat m (mul zero c) zero e (zero_mul c)))))
+          (rec0 (fun d1 => (Divides d1 m -> Or (Eq Nat d1 one) (Eq Nat d1 m)) ->
+                Divides (succ d1) m -> Or (Eq Nat (succ d1) one) (Eq Nat (succ d1) m))
+            -- d = 1
+            (fun _ _ => left (Eq Nat one one) (Eq Nat one m) (refl Nat one))
+            -- d = 2 or more: it is m, or it is smaller and has a prime divisor
+            (fun e _ _ dv => above_one m gt
+              (Or (Eq Nat (succ (succ e)) one) (Eq Nat (succ (succ e)) m)) (fun x g =>
+                le_split (succ (succ e)) m
+                  (symm Nat m (succ (succ x)) g (Le (succ (succ e)))
+                    (divides_le (succ (succ e)) (succ x)
+                      (g (Divides (succ (succ e))) dv)))
+                  (Or (Eq Nat (succ (succ e)) one) (Eq Nat (succ (succ e)) m))
+                  (right (Eq Nat (succ (succ e)) one) (Eq Nat (succ (succ e)) m))
+                  (fun lt => ih (succ (succ e)) (lt_le (succ (succ e)) m n lt le)
+                    (le_add (succ one) e)
+                    (fun p pp pd => none p pp (divides_trans p (succ (succ e)) m pd dv))
+                    (Or (Eq Nat (succ (succ e)) one) (Eq Nat (succ (succ e)) m))))))
+          d))
+      (divides_refl m))
+
+theorem prime_divisor : forall (m : Nat), Lt one m -> Not (NoPrimeDivides m) :=
+  fun m => prime_divisor_below m m (le_refl m)
+
+-- Suppose every prime were at most n. Some prime p divides n! + 1. It is at
+-- most n, so it divides n! as well. But nothing above one divides neighbours.
+theorem euclid : forall (n : Nat), Not (forall (p : Nat), Prime p -> Le p n) :=
+  fun n all => prime_divisor (succ (factorial n))
+    (factorial_above_zero n (Lt one (succ (factorial n))) (fun k e =>
+      witness Nat (fun j => Eq Nat (add (succ one) j) (succ (factorial n))) k
+        (trans Nat (add (succ one) k) (succ (add one k)) (succ (factorial n))
+          (succ_add one k)
+          (cong Nat Nat succ (add one k) (factorial n) e))))
+    (fun p pp pd => pp False (fun gt _ => above_one p gt False (fun e g =>
+      g (fun x => Divides x (succ (factorial n))) pd False (fun d ed =>
+        divides_factorial n (succ e) (g (fun x => Le x n) (all p pp)) False (fun c ec =>
+          neighbours e c d
+            (trans Nat (mul (succ (succ e)) d) (succ (factorial n))
+                (succ (mul (succ (succ e)) c))
+              (symm Nat (succ (factorial n)) (mul (succ (succ e)) d) ed)
+              (cong Nat Nat succ (factorial n) (mul (succ (succ e)) c) ec)))))))

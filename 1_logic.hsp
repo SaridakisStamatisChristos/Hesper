@@ -1,0 +1,46 @@
+-- Logic, defined rather than assumed.
+
+def True : Prop := forall (P : Prop), P -> P
+def False : Prop := forall (P : Prop), P
+def Not : Prop -> Prop := fun P => P -> False
+
+def And : Prop -> Prop -> Prop :=
+  fun A B => forall (P : Prop), (A -> B -> P) -> P
+def Or : Prop -> Prop -> Prop :=
+  fun A B => forall (P : Prop), (A -> P) -> (B -> P) -> P
+def Exists : forall (A : Type), (A -> Prop) -> Prop :=
+  fun A Q => forall (P : Prop), (forall (a : A), Q a -> P) -> P
+
+theorem both : forall (A B : Prop), A -> B -> And A B :=
+  fun A B a b P k => k a b
+theorem left : forall (A B : Prop), A -> Or A B :=
+  fun A B a P l r => l a
+theorem right : forall (A B : Prop), B -> Or A B :=
+  fun A B b P l r => r b
+theorem witness : forall (A : Type) (Q : A -> Prop) (a : A), Q a -> Exists A Q :=
+  fun A Q a q P k => k a q
+
+-- Two things are equal when whatever is true of the first is true of the second.
+def Eq : forall (A : Type), A -> A -> Prop :=
+  fun A a b => forall (P : A -> Prop), P a -> P b
+
+theorem refl : forall (A : Type) (a : A), Eq A a a :=
+  fun A a P p => p
+theorem symm : forall (A : Type) (a b : A), Eq A a b -> Eq A b a :=
+  fun A a b h => h (fun x => Eq A x a) (refl A a)
+theorem trans : forall (A : Type) (a b c : A), Eq A a b -> Eq A b c -> Eq A a c :=
+  fun A a b c h k => k (fun x => Eq A a x) h
+theorem cong : forall (A B : Type) (f : A -> B) (a b : A), Eq A a b -> Eq B (f a) (f b) :=
+  fun A B f a b h => h (fun x => Eq B (f a) (f x)) (refl B (f a))
+
+-- No statement is equivalent to its own denial.
+theorem liar : forall (P : Prop), (P -> Not P) -> (Not P -> P) -> False :=
+  fun P f g => f (g (fun p => f p p)) (g (fun p => f p p))
+
+-- Cantor: no list of subsets of A, indexed by A itself, contains them all.
+theorem cantor : forall (A : Type) (f : A -> A -> Prop),
+    Not (forall (S : A -> Prop), Exists A (fun a => Eq (A -> Prop) (f a) S)) :=
+  fun A f all => all (fun x => Not (f x x)) False (fun a h =>
+    liar (f a a)
+      (h (fun S => S a))
+      (symm (A -> Prop) (f a) (fun x => Not (f x x)) h (fun S => S a)))

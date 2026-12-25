@@ -1,0 +1,75 @@
+-- Arithmetic, from zero, succ and induction.
+
+def one : Nat := succ zero
+def add : Nat -> Nat -> Nat :=
+  fun a b => rec1 (fun _ => Nat) a (fun _ r => succ r) b
+def mul : Nat -> Nat -> Nat :=
+  fun a b => rec1 (fun _ => Nat) zero (fun _ r => add r a) b
+def pred : Nat -> Nat := rec1 (fun _ => Nat) zero (fun n _ => n)
+
+theorem two_and_two : Eq Nat (add (succ one) (succ one)) (succ (succ (succ (succ zero)))) :=
+  refl Nat (succ (succ (succ (succ zero))))
+
+theorem zero_not_succ : forall (n : Nat), Not (Eq Nat zero (succ n)) :=
+  fun n h => h (rec1 (fun _ => Prop) True (fun _ _ => False)) (fun P p => p)
+theorem succ_inj : forall (a b : Nat), Eq Nat (succ a) (succ b) -> Eq Nat a b :=
+  fun a b => cong Nat Nat pred (succ a) (succ b)
+
+theorem zero_add : forall (b : Nat), Eq Nat (add zero b) b :=
+  rec0 (fun b => Eq Nat (add zero b) b)
+    (refl Nat zero)
+    (fun b ih => cong Nat Nat succ (add zero b) b ih)
+theorem succ_add : forall (a b : Nat), Eq Nat (add (succ a) b) (succ (add a b)) :=
+  fun a => rec0 (fun b => Eq Nat (add (succ a) b) (succ (add a b)))
+    (refl Nat (succ a))
+    (fun b ih => cong Nat Nat succ (add (succ a) b) (succ (add a b)) ih)
+theorem add_comm : forall (a b : Nat), Eq Nat (add a b) (add b a) :=
+  fun a => rec0 (fun b => Eq Nat (add a b) (add b a))
+    (symm Nat (add zero a) a (zero_add a))
+    (fun b ih => trans Nat (succ (add a b)) (succ (add b a)) (add (succ b) a)
+      (cong Nat Nat succ (add a b) (add b a) ih)
+      (symm Nat (add (succ b) a) (succ (add b a)) (succ_add b a)))
+theorem add_assoc : forall (a b c : Nat), Eq Nat (add (add a b) c) (add a (add b c)) :=
+  fun a b => rec0 (fun c => Eq Nat (add (add a b) c) (add a (add b c)))
+    (refl Nat (add a b))
+    (fun c ih => cong Nat Nat succ (add (add a b) c) (add a (add b c)) ih)
+theorem add_cancel : forall (a b c : Nat), Eq Nat (add a c) (add b c) -> Eq Nat a b :=
+  fun a b => rec0 (fun c => Eq Nat (add a c) (add b c) -> Eq Nat a b)
+    (fun h => h)
+    (fun c ih h => ih (succ_inj (add a c) (add b c) h))
+
+theorem zero_mul : forall (b : Nat), Eq Nat (mul zero b) zero :=
+  rec0 (fun b => Eq Nat (mul zero b) zero) (refl Nat zero) (fun b ih => ih)
+theorem succ_mul : forall (a b : Nat), Eq Nat (mul (succ a) b) (add (mul a b) b) :=
+  fun a => rec0 (fun b => Eq Nat (mul (succ a) b) (add (mul a b) b))
+    (refl Nat zero)
+    (fun b ih => cong Nat Nat succ (add (mul (succ a) b) a) (add (add (mul a b) a) b)
+      (trans Nat (add (mul (succ a) b) a) (add (add (mul a b) b) a) (add (add (mul a b) a) b)
+        (cong Nat Nat (fun x => add x a) (mul (succ a) b) (add (mul a b) b) ih)
+        (trans Nat (add (add (mul a b) b) a) (add (mul a b) (add b a)) (add (add (mul a b) a) b)
+          (add_assoc (mul a b) b a)
+          (trans Nat (add (mul a b) (add b a)) (add (mul a b) (add a b)) (add (add (mul a b) a) b)
+            (cong Nat Nat (add (mul a b)) (add b a) (add a b) (add_comm b a))
+            (symm Nat (add (add (mul a b) a) b) (add (mul a b) (add a b))
+              (add_assoc (mul a b) a b))))))
+theorem mul_comm : forall (a b : Nat), Eq Nat (mul a b) (mul b a) :=
+  fun a => rec0 (fun b => Eq Nat (mul a b) (mul b a))
+    (symm Nat (mul zero a) zero (zero_mul a))
+    (fun b ih => trans Nat (add (mul a b) a) (add (mul b a) a) (mul (succ b) a)
+      (cong Nat Nat (fun x => add x a) (mul a b) (mul b a) ih)
+      (symm Nat (mul (succ b) a) (add (mul b a) a) (succ_mul b a)))
+theorem mul_add : forall (a b c : Nat), Eq Nat (mul a (add b c)) (add (mul a b) (mul a c)) :=
+  fun a b => rec0 (fun c => Eq Nat (mul a (add b c)) (add (mul a b) (mul a c)))
+    (refl Nat (mul a b))
+    (fun c ih => trans Nat (add (mul a (add b c)) a) (add (add (mul a b) (mul a c)) a)
+        (add (mul a b) (add (mul a c) a))
+      (cong Nat Nat (fun x => add x a) (mul a (add b c)) (add (mul a b) (mul a c)) ih)
+      (add_assoc (mul a b) (mul a c) a))
+theorem mul_assoc : forall (a b c : Nat), Eq Nat (mul (mul a b) c) (mul a (mul b c)) :=
+  fun a b => rec0 (fun c => Eq Nat (mul (mul a b) c) (mul a (mul b c)))
+    (refl Nat zero)
+    (fun c ih => trans Nat (add (mul (mul a b) c) (mul a b)) (add (mul a (mul b c)) (mul a b))
+        (mul a (add (mul b c) b))
+      (cong Nat Nat (fun x => add x (mul a b)) (mul (mul a b) c) (mul a (mul b c)) ih)
+      (symm Nat (mul a (add (mul b c) b)) (add (mul a (mul b c)) (mul a b))
+        (mul_add a (mul b c) b)))
