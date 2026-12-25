@@ -110,8 +110,8 @@ These are tests. They show the parts are doing work, not that no mistake is left
 
 ## Before this
 
-[Metamath Zero](https://github.com/digama0/mm0) is the serious work on a checker
-that verifies its own machine code, down to real x86. Hesper is much smaller and
+[Metamath Zero](https://github.com/digama0/mm0) is the serious project toward a checker
+that verifies its own machine code, on real x86. Hesper is much smaller and
 aims at a different thing: that one person can hold all of it in their head.
 
 ## The name
